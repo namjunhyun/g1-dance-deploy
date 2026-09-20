@@ -1,0 +1,35 @@
+{
+ "policies": {
+  "policy_final.npz": {
+   "title": "final",
+   "run": "2026-09-20_10-34-53",
+   "iter": 9999,
+   "obs": 154,
+   "delay": true,
+   "delay_steps": 2,
+   "motion": "zerotwo_twist2.npz",
+   "task": "Wo-State-Estimation-Delay",
+   "note": "실기 가능 · 지연 랜덤화 0~40ms · 보상 32.8 · body 0.0548",
+   "export_diff": 4.768e-06,
+   "reward": 32.7556,
+   "body_err": 0.0548,
+   "joint_err": 0.8002
+  },
+  "policy_twist.npz": {
+   "title": "twist",
+   "run": "2026-09-19_17-26-27",
+   "iter": 9999,
+   "obs": 154,
+   "delay": false,
+   "delay_steps": null,
+   "motion": "zerotwo_twist.npz",
+   "task": "Wo-State-Estimation",
+   "note": "실기 가능 · 보상 35.1 · body 0.0511",
+   "export_diff": 5.722e-06,
+   "reward": 35.0604,
+   "body_err": 0.0511,
+   "joint_err": 0.7102
+  }
+ },
+ "motions": {}
+}

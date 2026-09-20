@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+# 실행 산출물
+run_*.csv
+*.mp4
+*.mov
+# 탐색 캐시
+.g1_jetson_ip
