@@ -421,15 +421,23 @@ def rrect(cv, x1, y1, x2, y2, r, **kw):
 
 
 class Btn(tk.Canvas):
+    # 캔버스는 넘치는 글자를 줄이지 않고 **양쪽을 잘라낸다**. 폭을 손으로 적으면
+    # 글자를 고칠 때마다 잘린다(실측: "고수준 복귀 (ai → 댐핑)" 과
+    # "저수준 안전 시험 (허리 ±3°, 10초)" 가 잘려 있었다).
+    # 그래서 적어 준 w 를 최소값으로만 쓰고 실제 글자 폭에 맞춰 늘린다.
+    PAD = 30
+
     def __init__(self, parent, text, cmd, w=220, h=48, size=15, fill=BTN, fg=FG,
                  outline=LINE, bold=True, bg=None, fu="Sans", radius=8):
+        self._font = (fu, size, "bold" if bold else "normal")
+        self._h, self._radius = h, radius
+        w = max(w, self._text_w(text) + self.PAD)
         super().__init__(parent, width=w, height=h, bg=bg or parent["bg"],
                          highlightthickness=0, cursor="hand2")
         self.cmd, self.fill, self.fg, self.outline = cmd, fill, fg, outline
         self.on = True
         self._sh = rrect(self, 1, 1, w-1, h-1, radius, fill=fill, outline=outline, width=1)
-        self._tx = self.create_text(w//2, h//2, text=text, fill=fg,
-                                    font=(fu, size, "bold" if bold else "normal"))
+        self._tx = self.create_text(w//2, h//2, text=text, fill=fg, font=self._font)
         self.bind("<Button-1>", lambda e: self.cmd() if self.on and self.cmd else None)
         self.bind("<Enter>", lambda e: self.itemconfig(self._sh, outline=LINE_H) if self.on else None)
         self.bind("<Leave>", lambda e: self.itemconfig(self._sh, outline=self.outline) if self.on else None)
@@ -441,7 +449,26 @@ class Btn(tk.Canvas):
         self.itemconfig(self._tx, fill=self.fg if on else FG3)
         self.configure(cursor="hand2" if on else "arrow")
 
+    def _text_w(self, t):
+        try:
+            import tkinter.font as tkfont
+            return tkfont.Font(family=self._font[0], size=self._font[1],
+                               weight=self._font[2]).measure(t)
+        except Exception:
+            # 폰트를 못 재면 글자 수로 어림잡는다 — 한글은 폭이 두 배다.
+            n = sum(2 if ord(c) > 0x2000 else 1 for c in t)
+            return int(n * self._font[1] * 0.62)
+
     def set_text(self, t):
+        # 글자가 길어지면 캔버스도 넓혀야 한다 — 안 그러면 조용히 잘린다.
+        need = self._text_w(t) + self.PAD
+        if need > int(self["width"]):
+            self.configure(width=need)
+            self.coords(self._tx, need // 2, self._h // 2)
+            self.delete(self._sh)
+            self._sh = rrect(self, 1, 1, need - 1, self._h - 1, self._radius,
+                             fill=self.fill, outline=self.outline, width=1)
+            self.tag_lower(self._sh, self._tx)
         self.itemconfig(self._tx, text=t)
 
     def set_fill(self, c, fg=None):
@@ -454,10 +481,52 @@ class Btn(tk.Canvas):
 
 class Card(tk.Frame):
     """정책·모션을 고르는 칸. 선택되면 왼쪽에 파란 띠가 생긴다."""
+    # 제목이 길면 두 줄로 접히면서 아래 설명을 카드 밖으로 밀어낸다(실측:
+    # "dance1_subject1" 의 설명이 다음 카드와 겹쳤다). 제목은 한 줄로 줄인다 —
+    # 전체 이름은 어차피 catalog.json 에 있다.
+    # **글자 수로 자르면 안 된다** — 한글은 폭이 두 배고, 15자 제한은
+    # 정확히 15자인 "dance1_subject1" 을 비껴갔다. 실제 렌더 폭으로 판단한다.
+    @staticmethod
+    def _need_h(title, lines, fu, fm, w):
+        try:
+            import tkinter.font as tkfont
+            ft = tkfont.Font(family=fu, size=13, weight="bold")
+            fs = tkfont.Font(family=fm, size=9)
+            wrap = w - 34
+            nvis = 0
+            for ln in lines:
+                mw = fs.measure(ln)
+                nvis += max(1, -(-mw // wrap))      # 올림 나눗셈 = 접힌 줄 수
+            return (9 + ft.metrics("linespace") + 2
+                    + nvis * fs.metrics("linespace") + 14)
+        except Exception:
+            return 58 + 34 * max(1, len(lines))
+
+    @staticmethod
+    def _fit(title, font, maxw):
+        try:
+            import tkinter.font as tkfont
+            f = tkfont.Font(family=font[0], size=font[1], weight=font[2])
+            if f.measure(title) <= maxw:
+                return title
+            t = title
+            while len(t) > 4 and f.measure(t + "…") > maxw:
+                t = t[:-1]
+            return t + "…"
+        except Exception:
+            return title if len(title) <= 14 else title[:13] + "…"
+
     def __init__(self, parent, title, lines, on_pick, bad=False, fu="Sans", fm="Sans", w=250):
+        # 높이를 고정하면 마지막 줄이 조용히 잘린다. 줄 수만 세도 부족하다 —
+        # 긴 줄은 wraplength 에서 **접혀서** 실제 줄 수가 늘어난다
+        # (실측: "보상 32.8 · body 0.0548" 이 두 줄이 되어 잘렸다).
+        # 그래서 폰트 메트릭으로 접힌 뒤의 줄 수와 줄 높이를 직접 잰다.
+        h = self._need_h(title, lines, fu, fm, w)
         super().__init__(parent, bg=PANEL, highlightbackground=LINE, highlightthickness=1,
-                         cursor="hand2", width=w, height=150)
+                         cursor="hand2", width=w, height=h)
         self.on_pick, self.bad = on_pick, bad
+        self.full_title = title
+        title = self._fit(title, (fu, 13, "bold"), w - 34)
         self.bar = tk.Frame(self, bg=PANEL, width=4)
         self.bar.pack(side="left", fill="y")
         body = tk.Frame(self, bg=PANEL); body.pack(side="left", fill="both", expand=True)
