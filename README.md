@@ -5,6 +5,12 @@
 
 2026-09-20, G1 이 하네스에 매달린 채 발로 서서 제로투 춤을 췄다.
 
+## 실기 영상 — ATEEZ BAD (2026-12-17)
+
+[![G1 BAD 실기](media/bad_g1_real.jpg)](media/bad_g1_real.mp4)
+
+연구실 실기 G1 이 BAD 안무 정책을 온보드로 추종하는 영상(음원 포함, 40초). 이미지를 누르면 재생된다.
+
 ```
 GVHMR (영상→사람)  →  GMR (리타게팅)  →  BeyondMimic / Isaac Lab (PPO)
                                               ↓
